@@ -1,12 +1,103 @@
-# Trade Market - BPL
+# Trade Market — курсовая работа по базам данных (ASP.NET Core Web API + EF Core)
+
+> **Курсовая работа по базам данных, Национальный авиационный университет (НАУ), ноябрь 2022.**
+> Выполнена во время учёбы на специальности 121 «Инженерия программного обеспечения». Это мой первый полноценный backend на .NET с реляционной базой данных, слоистой архитектурой и тестами на всех уровнях. Репозиторий оставлен как часть истории обучения.
+
+## О проекте
+
+Серверная часть электронной системы для сети супермаркетов. Покупатели делают покупки анонимно или под своим аккаунтом, на каждую покупку создаётся чек со списком товаров. Система ведёт товары и категории, покупателей, чеки и считает статистику продаж.
+
+Проект сделан по заданию «Trade Market» (его полный текст — ниже, в разделе «Исходное задание»): трёхслойное приложение, где слой данных (DAL) и слой бизнес-логики (BLL) объединены веб-API (PL) с документацией через Swagger. Сверх задания я добавил сущность и API администраторов.
+
+## Модель данных
+
+| Таблица | Поля и связи |
+|---|---|
+| `Person` | имя, фамилия, дата рождения |
+| `Customer` | ссылка на `Person`, персональная скидка, список чеков |
+| `ProductCategory` | название категории, товары |
+| `Product` | название, цена, категория |
+| `Receipt` | покупатель, дата операции, признак «оплачен» (`IsCheckedOut`) |
+| `ReceiptDetail` | чек, товар, цена, цена со скидкой, количество |
+| `Administrator` | логин, пароль, уровень доступа |
+
+База — Microsoft SQL Server, схема создаётся миграциями Entity Framework Core (инструкция — в `Data/Migrations_Overview.md`). Схемы сущностей и бизнес-моделей лежат картинками в `Data/DataEntities_Scheme.jpeg` и `Business/BusinessModels_Scheme.jpeg`.
+
+## Возможности API
+
+- **Товары и категории:** полный CRUD, фильтр по категории и диапазону цен.
+- **Покупатели:** CRUD и поиск всех покупателей, купивших заданный товар.
+- **Чеки:** CRUD, детали чека, сумма чека с учётом скидки покупателя, чеки за период, добавление и удаление товара из чека, оплата (checkout).
+- **Статистика:**
+  - самые популярные товары;
+  - любимые товары конкретного покупателя;
+  - самые активные покупатели за период (по сумме покупок);
+  - доход по категории за период.
+- **Администраторы:** CRUD (дополнительно к заданию).
+- **Swagger UI** для просмотра и проверки всех методов.
+
+## Архитектура
+
+```
+WebApi (контроллеры, DI, Swagger)
+   ↓
+Business (сервисы, бизнес-модели, AutoMapper, валидация)
+   ↓
+Data (DbContext, репозитории, Unit of Work, сущности)
+   ↓
+SQL Server
+```
+
+- **Data:** `TradeMarketDbContext`, обобщённый `IRepository<T>` и отдельные репозитории для каждой сущности, паттерн **Unit of Work** для транзакционного сохранения.
+- **Business:** сервисы `ProductService`, `CustomerService`, `ReceiptService`, `StatisticService`, `AdministratorService` с общим интерфейсом `ICrud`, маппинг сущностей в модели через **AutoMapper**, LINQ-запросы для статистики.
+- **WebApi:** 5 контроллеров, внедрение зависимостей в `Startup.ConfigureServices`, строка подключения `Market` в `appsettings`.
+
+## Тестирование
+
+Проект `TradeMarket.Tests` (NUnit + Moq + FluentAssertions), около 150 тестовых случаев на трёх уровнях:
+
+- **DataTests** — репозитории на базе EF Core InMemory;
+- **BusinessTests** — сервисы с замоканным Unit of Work;
+- **IntegrationTests** — запросы к API через `WebApplicationFactory` (поднимается всё приложение целиком).
+
+Дополнительно подключён статический анализатор SonarAnalyzer.
+
+## Технологии
+
+- C#, .NET Core 3.1, ASP.NET Core Web API
+- Entity Framework Core 5, SQL Server, миграции
+- AutoMapper, Swagger (Swashbuckle)
+- NUnit, Moq, FluentAssertions, Microsoft.AspNetCore.Mvc.Testing, coverlet
+- паттерны Repository, Unit of Work, Dependency Injection
+
+## Запуск
+
+1. Установить .NET Core 3.1 SDK и SQL Server (подойдёт LocalDB).
+2. Указать строку подключения `Market` в `WebApi/appsettings.Development.json`.
+3. Создать базу миграциями: `dotnet ef database update` (подробности — в `Data/Migrations_Overview.md`).
+4. Запустить `WebApi` и открыть `/swagger`.
+5. Тесты: `dotnet test`.
+
+## Что я бы сделал сейчас иначе
+
+- перевёл бы проект на актуальную LTS-версию .NET (3.1 больше не поддерживается);
+- добавил бы аутентификацию для API и хеширование паролей администраторов;
+- добавил бы пагинацию и единый формат ошибок;
+- запускал бы тесты на настоящей базе в Docker вместо InMemory-провайдера и подключил бы CI (GitHub Actions).
+
+## Исходное задание
+
+Ниже сохранён оригинальный текст задания курсовой (на английском), по которому делался проект.
+
+## Trade Market - BPL
 
 
-## Domain description
+### Domain description
 
 Supermarkets sell goods of various categories. The customers can shop anonymously or by logging in. When buying, a receipt is created with a list of goods purchased in a particular market.
 
 
-## Task
+### Task
 
 Make a Web Application (Presentation Layer, PL) for the electronic system **"Trade Market"** with a Three-Layer Architecture as an asp.net application named WebAPI with functionality according route list bellow. Data Access Layer (DAL) is used from the Trade Market task – DAL, Business Logic Layer (BLL) is used from the Trade Market task – BLL.
 The structure of the PL project in the final form:
@@ -55,3 +146,7 @@ GET/api/statistic/activity/{customerCount}?startDate= 2020-7-21&endDate= 2020-7-
 GET/api/statistic/income/{categoryId}?startDate= 2020-7-21&endDate= 2020-7-22 – Gets the income of category in a period of time, for example, from 2020-7-21 to 2020-7-22
 
 ```
+
+---
+
+Автор: Станислав Кирей. Сейчас занимаюсь backend- и fullstack-разработкой (Python, FastAPI, TypeScript, React, PostgreSQL, Docker).
